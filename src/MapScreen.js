@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { View, StyleSheet, PermissionsAndroid, Platform } from 'react-native';
+import { View, StyleSheet, PermissionsAndroid, Platform, Image } from 'react-native';
 import MapView, { PROVIDER_GOOGLE, Marker, Polyline } from 'react-native-maps';
 import Geolocation from '@react-native-community/geolocation';
 import polyline from '@mapbox/polyline';
@@ -17,9 +17,12 @@ const TIME_THRESHOLD = 5000;   // ms
 
 const MapScreen = () => {
   const [currentLocation, setCurrentLocation] = useState(null);
+  const [currentHeading, setCurrentHeading] = useState(0);
   const [lastRouteOrigin, setLastRouteOrigin] = useState(null);
   const [routeCoordinates, setRouteCoordinates] = useState([]);
   const watchId = useRef(null);
+  const mapRef = useRef(null);
+
   const lastRouteUpdateTime = useRef(Date.now());
   const lastRouteOriginRef = useRef(null);
 
@@ -163,9 +166,22 @@ const MapScreen = () => {
           latitude: position.coords.latitude,
           longitude: position.coords.longitude,
         };
+        const heading = position.coords.heading || 0;  // heading can be null when stationary
 
-        // 🔄 Update only rider marker (route is already fetched)
+        // 🔄 Update rider marker and heading
         setCurrentLocation(newLocation);
+        setCurrentHeading(heading);
+        if (mapRef.current) {
+          mapRef.current.animateCamera(
+            {
+              center: newLocation,
+              zoom: 17,
+              pitch: 45,
+              heading: heading,
+            },
+            { duration: 500 }
+          );
+        }
 
         // Use ref to get latest value (avoids stale closure)
         const routeOrigin = lastRouteOriginRef.current;
@@ -224,6 +240,7 @@ const MapScreen = () => {
   return (
     <View style={styles.container}>
       <MapView
+        ref={mapRef}
         provider={PROVIDER_GOOGLE}
         style={styles.map}
         initialRegion={{
@@ -245,10 +262,17 @@ const MapScreen = () => {
         {currentLocation && (
           <Marker
             coordinate={currentLocation}
+            anchor={{ x: 0.5, y: 0.5 }}
+            rotation={currentHeading}
+            flat={true}
             title="You"
-            description="Rider current location"
-            pinColor="blue"
-          />
+          >
+            <Image
+              source={require('./assets/bike-icon.png')}
+              style={{ width: 80, height: 80 }}
+              resizeMode="contain"
+            />
+          </Marker>
         )}
 
         {/* ROUTE POLYLINE */}
